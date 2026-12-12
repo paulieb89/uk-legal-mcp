@@ -2,6 +2,12 @@
 
 All notable changes to `uk-legal-mcp` are documented here. Format loosely follows [Keep a Changelog](https://keepachangelog.com/). Version numbers follow semver.
 
+## [0.11.3] — 2026-12-12
+
+### Changed
+
+- Each release now publishes `server.json` to the official MCP Registry after the PyPI publish and Fly deploy, so the registry listing (previously stuck at 0.6.1) tracks the shipped version (#124). No change to the server itself.
+
 ## [0.11.2] — 2026-11-19
 
 ### Fixed
