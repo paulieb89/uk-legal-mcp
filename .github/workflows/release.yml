@@ -166,3 +166,41 @@ jobs:
       - run: flyctl deploy --remote-only --ha=false --wait-timeout 300 --build-arg GIT_SHA=${{ github.sha }}
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+  # Runs last so the registry never advertises a version that PyPI or the Fly
+  # remote does not serve yet. The registry checks PyPI ownership through the
+  # `mcp-name` comment in README.md, so the PyPI publish must already be done.
+  # server.json's versions were held to the tag by the test job.
+  registry:
+    name: Publish to MCP Registry
+    runs-on: ubuntu-latest
+    needs: deploy
+    permissions:
+      id-token: write # GitHub OIDC login grants the io.github.paulieb89/* namespace
+      contents: read
+    env:
+      # Pinned and Sigstore-verified; bump deliberately, never use releases/latest.
+      MCP_PUBLISHER_VERSION: v1.8.26
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - run: ./mcp-publisher login github-oidc
+
+      - run: ./mcp-publisher publish

@@ -45,7 +45,8 @@ python -m py_compile src/gateway.py
 python -m py_compile src/modules/citations/tools.py
 
 # Deploy: publish a GitHub release. .github/workflows/release.yml then
-# publishes to PyPI and runs flyctl deploy. Never run fly deploy by hand.
+# publishes to PyPI, runs flyctl deploy and publishes server.json to the MCP
+# Registry. Never run fly deploy by hand.
 
 # Check deploy status
 fly status --app uk-legal-mcp
@@ -147,7 +148,7 @@ Together they cover the four layers a parser can silently fail at: **wire-in par
 
 ## Deployment
 
-- Production deploys only through `.github/workflows/release.yml`, which runs when a GitHub release is published: the non-live suite must pass, then PyPI publish, then `flyctl deploy`. Don't run `fly deploy` by hand (project settings deny it); it skips PyPI, so the published and live versions drift. Dockerfile copies `src/` only (tests excluded via `.dockerignore`).
+- Production deploys only through `.github/workflows/release.yml`, which runs when a GitHub release is published: the non-live suite must pass, then PyPI publish, then `flyctl deploy`, then `server.json` to the official MCP Registry (`registry` job: pinned, Sigstore-verified `mcp-publisher`, GitHub OIDC login for the `io.github.paulieb89/*` namespace; the registry verifies PyPI ownership through the `mcp-name` comment in `README.md`). Don't run `fly deploy` by hand (project settings deny it); it skips PyPI, so the published and live versions drift. Dockerfile copies `src/` only (tests excluded via `.dockerignore`).
 - Version consistency is asserted, not trusted: `scripts/check_version_sync.py` checks `pyproject.toml`, `[tool.bumpversion]` and both `server.json` entries agree, in `ci.yml` and (with `--expect <tag>`) in `release.yml`, so a release cut from the wrong version cannot publish. `scripts/check-deploy-drift.sh` reports whether production, PyPI and the latest tag agree.
 - Use the `/release` skill (`.claude/skills/release/SKILL.md`) to cut a release — it's the procedure around this machinery (version bump, CHANGELOG, release-prep PR, tag, `gh release create`, then verifying what actually shipped), not a replacement for it.
 - `/health` reports `version` and `git_sha`. `GIT_SHA` is a Docker build arg passed by `deploy-staging.yml` (checked-out commit) and `release.yml` (`github.sha`, the tag's commit); a hand-built image reports `unknown`.
