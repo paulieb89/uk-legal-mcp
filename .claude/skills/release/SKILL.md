@@ -7,7 +7,7 @@ disable-model-invocation: true
 This is the procedure around the release machinery, not the machinery
 itself. The deterministic parts — the `main` ruleset requiring the
 "Non-live tests" check, `.github/workflows/release.yml` (test → preflight →
-PyPI trusted publishing → Fly deploy), and `[tool.bumpversion]` in
+PyPI trusted publishing → Fly deploy → MCP Registry), and `[tool.bumpversion]` in
 `pyproject.toml` — are documented where they live. Read `release.yml` and
 `CLAUDE.md`'s Deployment section rather than trusting a paraphrase here, and
 never run `fly deploy` by hand.
@@ -53,6 +53,8 @@ never run `fly deploy` by hand.
 9. Verify what actually shipped, not just that CI is green:
    - prod `/health` shows the version and the tag's SHA;
    - `scripts/check-deploy-drift.sh` (prod, PyPI and the latest tag agree);
+   - the MCP Registry lists the new version as latest:
+     `curl -s 'https://registry.modelcontextprotocol.io/v0/servers?search=uk-legal-mcp&version=latest'`;
    - `tests/live/validation_audit_calls.py --url https://uk-legal-mcp.fly.dev/mcp`;
    - through the proxy, from uk-business-mcp:
      `uv run --no-sync python tests/live/upstream_audit_via_proxy.py law`
